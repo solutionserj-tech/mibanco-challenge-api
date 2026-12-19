@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.artifacts/
+*.log
+.env
+.env.*
+!.env.example
+*.sarif
+trivy-*.json
+gitleaks-report.json
+image.tar
+.DS_Store
+Thumbs.db
