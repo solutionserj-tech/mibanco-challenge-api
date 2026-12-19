@@ -2,6 +2,9 @@ name: Application CI
 
 # Workflow consumidor: no contiene logica, solo invoca a los productores del
 # framework y aporta los parametros propios de esta aplicacion.
+#
+# El check requerido en la proteccion de main es `gates`: consolida los cuatro
+# controles y es el unico que decide el bloqueo.
 
 on:
   pull_request:
@@ -35,3 +38,57 @@ jobs:
       coverage-path: 'coverage/coverage-summary.json'
       min-coverage: 80
       timeout-minutes: 15
+
+  sast:
+    name: SAST
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-sast.yml@v1
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    with:
+      language: javascript-typescript
+      source-path: '.'
+      build-mode: none
+      queries: security-extended
+      upload-sarif: true
+
+  sca:
+    name: SCA
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-sca.yml@v1
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      scan-path: '.'
+      severity-threshold: 'CRITICAL,HIGH,MEDIUM'
+      ignore-unfixed: true
+      include-dev-dependencies: false
+      upload-sarif: true
+
+  secrets:
+    name: Secret scanning
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-secrets.yml@v1
+    permissions:
+      contents: read
+    with:
+      scan-mode: auto
+      redact: true
+
+  gates:
+    name: Security gates
+    # always() para que el gate emita su veredicto aunque un control falle:
+    # un control caido debe reportarse como control no superado, no desaparecer.
+    if: always()
+    needs: [ci, sast, sca, secrets]
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-security-gates.yml@v1
+    permissions:
+      contents: read
+      actions: read
+    with:
+      exceptions-path: .security/exceptions.yml
+      ci-status: ${{ needs.ci.result }}
+      sast-status: ${{ needs.sast.result }}
+      sca-status: ${{ needs.sca.result }}
+      secrets-status: ${{ needs.secrets.result }}
+      fail-build: true

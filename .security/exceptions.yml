@@ -1,0 +1,17 @@
+# Excepciones de seguridad de mibanco-challenge-api.
+#
+# El riesgo lo asume este repositorio, por eso el archivo vive aqui y no en el
+# framework. El gate valida que cada excepcion tenga id, control, identificador,
+# justificacion, responsable y fecha de expiracion, y rechaza vigencias
+# superiores a 90 dias. Una excepcion vencida deja de suprimir automaticamente.
+#
+# Ejemplo:
+#   - id: EXC-2026-001
+#     control: sca
+#     identifier: CVE-0000-00000
+#     scope: "ejemplo@1.0.0"
+#     justification: "Sin fix publicado; el codigo vulnerable no es alcanzable desde la API."
+#     owner: "@responsable"
+#     expires: "2027-03-31"
+version: 1
+exceptions: []
