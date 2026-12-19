@@ -1,8 +1,8 @@
 # mibanco-challenge-api
 
-Microservicio del reto técnico Mibanco. Es el repositorio **consumidor**: contiene la aplicación y
-workflows mínimos que invocan los reusable workflows de
-[`devops-azure-framework`](../devops-azure-framework).
+Microservicio del reto técnico Mibanco. Es el repositorio **consumidor**: contiene la aplicación, sus
+pruebas, el Dockerfile, los manifiestos de Kubernetes y tres workflows que **solo invocan** a los
+reusable workflows de [`devops-azure-framework`](../devops-azure-framework).
 
 | Endpoint | Respuesta |
 | --- | --- |
@@ -10,58 +10,195 @@ workflows mínimos que invocan los reusable workflows de
 | `GET /` | `200` + `text/plain` con `Hola Mibanco Challenge` |
 | cualquier otra | `404` + `{"error":"not_found","path":…}` |
 
-## Stack
+Stack: Node 22 · TypeScript 5.7 (ESM, `strict`) · Express · Vitest · Docker multistage sin root.
 
-Node 22 · TypeScript 5.7 (ESM, `strict`) · Express 4 · Vitest · Docker multistage sin root.
+---
 
-## Desarrollo local
+## 1. Arquitectura del pipeline
+
+```
+Pull Request ──► .github/workflows/ci.yml
+                   ├─ ci       reusable-ci.yml          lint, typecheck, build, unit, integración, cobertura ≥80%
+                   ├─ sast     reusable-sast.yml        CodeQL  → SARIF
+                   ├─ sca      reusable-sca.yml         Trivy fs → JSON + SARIF
+                   ├─ secrets  reusable-secrets.yml     Gitleaks sobre el rango base..head del PR
+                   └─ gates    reusable-security-gates.yml   ◄── único check que decide el merge
+
+main ─────────► .github/workflows/cd.yml ──► reusable-release.yml
+                   ├─ prepare   tag inmutable = commit SHA
+                   ├─ ci        pruebas sobre el commit de main
+                   ├─ build     imagen (1 sola vez) + Trivy image + gate de imagen
+                   ├─ publish   OIDC → ACR → devuelve el digest
+                   └─ deploy    ⏸ APROBACIÓN (GitHub Environment)
+                                 → kubectl apply + set image POR DIGEST
+                                 → rollout status → smoke test /health y /
+                                 → rollback automático + reverificación si falla
+
+manual ───────► .github/workflows/rollback.yml ──► reusable-aks-rollback.yml
+```
+
+Todos los jobs arrancan en `contents: read`. `id-token: write` se concede **solo** a los jobs que
+federan con Azure (`publish`, `deploy`, `rollback`).
+
+## 2. Prerrequisitos
+
+1. Un AKS y un ACR existentes y accesibles (el reto no exige aprovisionarlos).
+2. Una identidad federada en Microsoft Entra ID con **dos** credenciales: una para `ref:refs/heads/main`
+   y otra para `environment:<nombre>`. Roles mínimos: `AcrPush` sobre el ACR,
+   `Azure Kubernetes Service Cluster User Role` sobre el clúster y `…RBAC Writer` acotado al namespace.
+3. Un GitHub Environment con *required reviewers*.
+4. El repositorio del framework accesible desde la organización.
+
+**Procedimiento completo, con los comandos `az` y `gh` listos para copiar:**
+[`devops-azure-framework/docs/azure-setup.md`](../devops-azure-framework/docs/azure-setup.md).
+
+### Variables del repositorio (`Settings → Secrets and variables → Actions → Variables`)
+
+| Variable | Ejemplo de contenido | Usada por |
+| --- | --- | --- |
+| `ACR_NAME` | nombre corto del ACR, **sin** `.azurecr.io` | `cd.yml` |
+| `AKS_CLUSTER` | nombre del clúster | `cd.yml`, `rollback.yml` |
+| `AKS_RESOURCE_GROUP` | resource group del clúster | `cd.yml`, `rollback.yml` |
+| `AKS_NAMESPACE` | namespace destino | `cd.yml`, `rollback.yml` |
+| `DEPLOY_ENVIRONMENT` | nombre del Environment protegido | `cd.yml`, `rollback.yml` |
+
+### Secretos del repositorio
+
+| Secreto | Contenido |
+| --- | --- |
+| `AZURE_CLIENT_ID` | Application (client) ID de la identidad federada |
+| `AZURE_TENANT_ID` | Tenant de Entra ID |
+| `AZURE_SUBSCRIPTION_ID` | Suscripción del ACR y del AKS |
+
+**No hay ningún client secret.** La autenticación es OIDC; estos tres valores son identificadores, no
+credenciales, y aun así se guardan como secretos para no exponer la topología del tenant en los logs.
+
+### Protección de `main`
+
+Checks requeridos: `ci`, `sast`, `sca`, `secrets`, `gates`. Configuración completa en
+[`devops-azure-framework/docs/branching.md`](../devops-azure-framework/docs/branching.md#3-protección-de-main).
+
+## 3. Desarrollo local
 
 ```bash
 npm ci
-npm run lint          # ESLint (flat config)
-npm run typecheck     # tsc --noEmit
-npm run build         # dist/
-npm run test:unit         # pruebas unitarias
-npm run test:integration  # levanta HTTP real en puerto efímero
+npm run lint              # ESLint (flat config)
+npm run typecheck         # tsc --noEmit
+npm run build             # dist/
+npm run test:unit         # 12 pruebas unitarias
+npm run test:integration  # 4 pruebas sobre el servidor HTTP real en puerto efímero
 npm run test:coverage     # suite completa + coverage/coverage-summary.json
-npm run dev           # tsx watch
+npm run dev               # tsx watch
 ```
 
 ### Contenedor
 
 ```bash
-docker build --build-arg APP_VERSION=1.0.0 --build-arg COMMIT_SHA=$(git rev-parse HEAD) \
+docker build \
+  --build-arg APP_VERSION=1.0.0 \
+  --build-arg COMMIT_SHA="$(git rev-parse HEAD)" \
   -t mibanco-api:local .
+
 docker run --rm -p 3080:3000 mibanco-api:local
 npm run smoke -- http://127.0.0.1:3080
 ```
 
-## Variables de entorno
+### Reproducir el gate de seguridad en local
 
-| Variable | Default | Uso |
-| --- | --- | --- |
-| `PORT` | `3000` | Puerto de escucha. Falla al arrancar si no es un entero 1–65535. |
-| `SERVICE_NAME` | `mibanco-challenge-api` | Nombre reportado en `/health`. |
-| `APP_VERSION` | `1.0.0` | Versión reportada; la inyecta el build como `ARG`. |
-| `COMMIT_SHA` | `unknown` | Commit desplegado; parte de la trazabilidad. |
-
-## Estructura
-
-```
-src/            código de la aplicación (config, logger, rutas, bootstrap)
-test/unit/      pruebas unitarias puras
-test/integration/  pruebas sobre el servidor HTTP real
-scripts/smoke.mjs  smoke test ejecutable contra cualquier base URL
-k8s/            manifiestos de Kubernetes
-.security/      excepciones de seguridad del repositorio
-.github/workflows/  ci.yml · cd.yml · rollback.yml (solo invocan al framework)
+```bash
+./scripts/demo-security-gate.sh add      # inyecta una cadena de prueba generada al azar
+docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 \
+  detect --source /repo --no-git --redact --exit-code 0 --no-banner \
+  --report-format json --report-path /repo/.artifacts/reports/secrets-report/gitleaks-report.json
+./scripts/demo-security-gate.sh remove
 ```
 
-## Decisiones de la aplicación
+## 4. Operación
 
-- **Apagado ordenado**: `SIGTERM`/`SIGINT` cierran el servidor antes de salir, para que un rollout de
-  Kubernetes no corte peticiones en vuelo.
-- **Sin librería de logging**: logger JSON propio de ~25 líneas; menos dependencias, menos superficie SCA.
-- **`x-powered-by` deshabilitado** y cuerpo JSON limitado a 16 kB.
-- **Imagen multistage de 4 etapas**: deps → build → prod-deps → runtime; el runtime solo lleva
-  `dist/`, `node_modules` de producción y corre como el usuario `node` (uid 1000).
+| Acción | Cómo |
+| --- | --- |
+| Desplegar | Merge a `main`. El run se detiene esperando aprobación antes de tocar el clúster. |
+| Re-desplegar sin reconstruir | `gh workflow run cd.yml -f skip-ci=true` |
+| Rollback | `gh workflow run rollback.yml -f reason="…" [-f target-revision=N] [-f target-image-ref=…@sha256:…]` |
+| Ver qué está desplegado | `kubectl get deployment/mibanco-api -n <ns> -o jsonpath='{.spec.template.spec.containers[0].image}'` |
+| Ver quién desplegó y desde qué run | `kubectl describe deployment/mibanco-api -n <ns>` → anotaciones `mibanco.challenge/*` |
+
+## 5. Trazabilidad
+
+Cadena completa, verificable en los dos sentidos:
+
+```
+commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─► aprobación ─► revisión del Deployment
+```
+
+- El *job summary* de `cd.yml` publica una tabla con los seis eslabones.
+- El `Deployment` lleva las anotaciones `mibanco.challenge/commit`, `/image-digest`, `/run-url`,
+  `/deployed-at`, `/deployed-by` y `kubernetes.io/change-cause`.
+- Desde el clúster se puede volver al commit exacto sin consultar a nadie.
+
+## 6. Matriz de requisitos y evidencias
+
+| # | Requisito del reto | Implementación | Evidencia |
+| --- | --- | --- | --- |
+| 1 | Microservicio con `GET /health` 200 | [`src/routes/health.ts`](src/routes/health.ts) | Pruebas + smoke test del run de `cd.yml` |
+| 2 | `GET /` con "Hola Mibanco Challenge" | [`src/routes/root.ts`](src/routes/root.ts) | Prueba de integración + smoke test |
+| 3 | Prueba unitaria | [`test/unit/`](test/unit) — 12 pruebas | Job `ci` del PR |
+| 4 | Prueba de integración / smoke | [`test/integration/`](test/integration) + [`scripts/smoke.mjs`](scripts/smoke.mjs) | Job `ci` y paso *Smoke test* del deploy |
+| 5 | Dockerfile reproducible, multistage, no root | [`Dockerfile`](Dockerfile) — 4 etapas, `USER node` (uid 1000) | Job `build`; `docker exec … id` → `uid=1000` |
+| 6 | CI en PR: lint, build, pruebas, SAST, SCA, secretos | [`ci.yml`](.github/workflows/ci.yml) | 5 checks del PR |
+| 7 | Gates que bloquean secretos y hallazgos críticos/altos | `reusable-security-gates.yml` + `policies/security-policy.yml` | Artefacto `security-gate-report` |
+| 8 | Demostración de bloqueo intencional | [`scripts/demo-security-gate.sh`](scripts/demo-security-gate.sh) | PR de demostración: gate en rojo y luego en verde |
+| 9 | `main` publica imagen inmutable escaneada | `reusable-docker-build.yml` + `reusable-acr-publish.yml` | `az acr repository show-tags`; artefacto `publish-metadata` |
+| 10 | Autenticación sin credenciales de larga duración | OIDC con `azure/login` | Ausencia de `AZURE_CLIENT_SECRET` en el repositorio |
+| 11 | Aprobación previa al despliegue | `environment:` dentro de `reusable-aks-deploy.yml` | Run detenido en *Waiting for review* |
+| 12 | Deployment y Service con probes y recursos | [`k8s/`](k8s) | `kubectl describe` |
+| 13 | Smoke tests automáticos de `/health` y `/` | Composite action `smoke-test` | Tabla *Smoke test* del job summary |
+| 14 | Trazabilidad commit → run → digest → aprobación → despliegue | Anotaciones + job summary | Sección 5 |
+| 15 | Rollback documentado y verificable | [`rollback.yml`](.github/workflows/rollback.yml) + `reusable-aks-rollback.yml` | Run de rollback con revisión origen/destino y motivo |
+
+## 7. Decisiones de la aplicación
+
+- **Apagado ordenado**: `SIGTERM`/`SIGINT` cierran el servidor antes de salir. Sin esto, un rollout
+  corta peticiones en vuelo y el smoke test puede dar falsos negativos. Verificado:
+  `docker stop` registra `shutdown_requested` → `shutdown_complete`.
+- **Sin librería de logging**: logger JSON propio de ~25 líneas. Menos dependencias, menos superficie
+  de SCA.
+- **`npm`, `npx` y `yarn` se eliminan de la imagen final**, además de `apk upgrade`. El runtime solo
+  ejecuta `node dist/server.js`; esos binarios arrastran decenas de dependencias propias. El escaneo
+  pasó de **6 CRITICAL y 106 HIGH a 0**. Fue una corrección real del hallazgo, no una excepción en el gate.
+- **`readOnlyRootFilesystem: true`** con `/tmp` como `emptyDir`, `capabilities.drop: [ALL]`,
+  `seccompProfile: RuntimeDefault` y sin token de ServiceAccount montado.
+- **`maxUnavailable: 0`**: un rollout fallido no retira capacidad; los pods anteriores siguen
+  sirviendo mientras los nuevos no superan las probes.
+- **Ingress y HPA en `k8s/optional/`**: `kubectl apply -f k8s/` no entra en subdirectorios.
+  Aplicarlos en un clúster sin controlador de Ingress o sin `metrics-server` rompería el despliegue.
+
+## 8. Limitaciones conocidas
+
+| Qué | Estado |
+| --- | --- |
+| Validación en un AKS/ACR reales | **Pendiente de infraestructura.** Los workflows están completos y pasan `actionlint`, pero el despliegue, la aprobación y el rollback no se han ejecutado contra un clúster real. Todo lo demás —app, pruebas, imagen, escaneos y motor de gates— sí se verificó en local. |
+| `upload-sarif` a Code Scanning | Requiere GitHub Advanced Security en repositorios privados. El gate **no depende** de ello: evalúa el SARIF del artefacto del run. Si no hay GHAS, poner `upload-sarif: false`. |
+| Environments protegidos | Requieren repositorio público o plan GitHub Team/Enterprise. |
+| API server privado del AKS | Los runners hosted no llegarían. Haría falta un self-hosted runner o `az aks command invoke`. |
+| Rollback de datos | Revierte la carga de trabajo, no migraciones ni datos. Sin base de datos en la v1, no aplica. |
+| Terraform (+5 pts) | No implementado. El reto permite clúster existente y el plan lo deja para el final. |
+| Frontend React y PostgreSQL | Fuera del alcance obligatorio por decisión explícita del plan. |
+
+## 9. Estructura
+
+```
+src/                  config, logger, rutas, bootstrap
+test/unit/            pruebas unitarias puras
+test/integration/     pruebas sobre el servidor HTTP real
+scripts/              smoke.mjs · demo-security-gate.sh
+k8s/                  deployment.yaml · service.yaml
+k8s/optional/         ingress.yaml · hpa.yaml (no se aplican por defecto)
+.security/            exceptions.yml (vacío)
+.github/workflows/    ci.yml · cd.yml · rollback.yml — solo invocan al framework
+```
+
+## 10. Solución de problemas
+
+Errores frecuentes del pipeline (OIDC, ACR, AKS, aprobación, acceso al framework) con síntoma, causa
+y solución: [`devops-azure-framework/docs/azure-setup.md`](../devops-azure-framework/docs/azure-setup.md#8-errores-frecuentes).
