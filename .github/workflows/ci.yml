@@ -1,0 +1,37 @@
+name: Application CI
+
+# Workflow consumidor: no contiene logica, solo invoca a los productores del
+# framework y aporta los parametros propios de esta aplicacion.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-ci.yml@v1
+    permissions:
+      contents: read
+    with:
+      runtime: node
+      runtime-version: '22'
+      working-directory: '.'
+      install-command: 'npm ci'
+      lint-command: 'npm run lint'
+      typecheck-command: 'npm run typecheck'
+      build-command: 'npm run build'
+      test-unit-command: 'npm run test:unit'
+      test-integration-command: 'npm run test:integration'
+      coverage-command: 'npm run test:coverage'
+      coverage-path: 'coverage/coverage-summary.json'
+      min-coverage: 80
+      timeout-minutes: 15
