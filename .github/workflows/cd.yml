@@ -1,0 +1,77 @@
+name: Application CD
+
+# Workflow consumidor de entrega continua. Solo aporta parametros: toda la
+# logica vive en el framework.
+#
+# Los datos de Azure NO estan escritos aqui. Se leen de variables y secretos del
+# repositorio; ver README.md para la lista exacta y como crearlos.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      skip-ci:
+        description: Omitir pruebas y reconstruccion (solo para re-desplegar)
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  # cancel-in-progress: false a proposito. Cancelar un despliegue a mitad de
+  # rollout dejaria el Deployment en un estado intermedio.
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+  actions: read
+
+jobs:
+  release:
+    name: Release
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-release.yml@v1
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    with:
+      # --- CI ---
+      skip-ci: ${{ inputs.skip-ci == true }}
+      runtime-version: '22'
+      typecheck-command: 'npm run typecheck'
+      min-coverage: 80
+
+      # --- Imagen ---
+      context: '.'
+      dockerfile: Dockerfile
+      image-name: mibanco-api
+      # image-tag vacio => el framework usa el commit SHA del run.
+      app-version: '1.0.0'
+      scan-severity: 'CRITICAL,HIGH,MEDIUM'
+      fail-on-image-findings: true
+      exceptions-path: .security/exceptions.yml
+
+      # --- ACR ---
+      acr-name: ${{ vars.ACR_NAME }}
+
+      # --- AKS ---
+      environment: ${{ vars.DEPLOY_ENVIRONMENT }}
+      aks-cluster: ${{ vars.AKS_CLUSTER }}
+      resource-group: ${{ vars.AKS_RESOURCE_GROUP }}
+      namespace: ${{ vars.AKS_NAMESPACE }}
+      deployment-name: mibanco-api
+      container-name: mibanco-api
+      service-name: mibanco-api
+      service-port: '80'
+      manifests-path: k8s
+      health-path: /health
+      root-path: /
+      expected-root-body: 'Hola Mibanco Challenge'
+      rollout-timeout: 180s
+      rollback-on-failure: true
+    secrets:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}

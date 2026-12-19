@@ -48,6 +48,21 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
+# Dos reducciones de superficie, en una sola capa:
+#  1. apk upgrade aplica los parches de seguridad de Alpine publicados despues
+#     de que se cortara el tag de la imagen base.
+#  2. El runtime solo ejecuta `node dist/server.js`: npm, npx y yarn no hacen
+#     falta y arrastran decenas de dependencias propias (tar, cross-spawn,
+#     pacote, minimatch...) que el escaner reporta como vulnerabilidades de la
+#     imagen. Eliminarlos es la correccion real, no una excepcion en el gate.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm \
+              /usr/local/bin/npm \
+              /usr/local/bin/npx \
+              /opt/yarn-* \
+              /usr/local/bin/yarn \
+              /usr/local/bin/yarnpkg
+
 # La imagen node:alpine ya trae el usuario "node" (uid/gid 1000) sin privilegios.
 COPY --chown=node:node package.json ./
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
