@@ -151,7 +151,7 @@ commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─�
 | 9 | `main` publica imagen inmutable escaneada | `reusable-docker-build.yml` + `reusable-acr-publish.yml` | `az acr repository show-tags`; artefacto `publish-metadata` |
 | 10 | Autenticación sin credenciales de larga duración | OIDC con `azure/login` | Ausencia de `AZURE_CLIENT_SECRET` en el repositorio |
 | 11 | Aprobación previa al despliegue | `environment:` dentro de `reusable-aks-deploy.yml` | Run detenido en *Waiting for review* |
-| 12 | Deployment y Service con probes y recursos | [`k8s/`](k8s) | `kubectl describe` |
+| 12 | Deployment y Service con probes y recursos | Plantillas del framework (`actions/k8s-manifests`), parametrizadas desde [`cd.yml`](.github/workflows/cd.yml) | `kubectl describe`; manifiestos renderizados en el log del job |
 | 13 | Smoke tests automáticos de `/health` y `/` | Composite action `smoke-test` | Tabla *Smoke test* del job summary |
 | 14 | Trazabilidad commit → run → digest → aprobación → despliegue | Anotaciones + job summary | Sección 5 |
 | 15 | Rollback documentado y verificable | [`rollback.yml`](.github/workflows/rollback.yml) + `reusable-aks-rollback.yml` | Run de rollback con revisión origen/destino y motivo |
@@ -170,8 +170,14 @@ commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─�
   `seccompProfile: RuntimeDefault` y sin token de ServiceAccount montado.
 - **`maxUnavailable: 0`**: un rollout fallido no retira capacidad; los pods anteriores siguen
   sirviendo mientras los nuevos no superan las probes.
-- **Ingress y HPA en `k8s/optional/`**: `kubectl apply -f k8s/` no entra en subdirectorios.
-  Aplicarlos en un clúster sin controlador de Ingress o sin `metrics-server` rompería el despliegue.
+- **Sin YAML de Kubernetes en este repositorio**: los manifiestos los aporta el framework y aquí
+  solo se pasan nombre, puerto, réplicas y variables de entorno. El endurecimiento deja de ser
+  editable por el equipo de producto, que es el objetivo. Si esta aplicación llegara a necesitar
+  algo que la plantilla no expone (un volumen, un sidecar, un `ConfigMap`), la vía es
+  `manifests-source: repo` con un directorio propio, no forzar la plantilla.
+- **Ingress y HPA**: no se despliegan. Las plantillas de ejemplo viven en `templates/kubernetes/`
+  del framework. Aplicarlas en un clúster sin controlador de Ingress o sin `metrics-server`
+  rompería el despliegue.
 
 ## 8. Limitaciones conocidas
 
@@ -191,9 +197,7 @@ commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─�
 src/                  config, logger, rutas, bootstrap
 test/unit/            pruebas unitarias puras
 test/integration/     pruebas sobre el servidor HTTP real
-scripts/              smoke.mjs · demo-security-gate.sh
-k8s/                  deployment.yaml · service.yaml
-k8s/optional/         ingress.yaml · hpa.yaml (no se aplican por defecto)
+scripts/              smoke.mjs · demo-security-gate.sh (no intervienen en el despliegue)
 .security/            exceptions.yml (vacío)
 .github/workflows/    ci.yml · cd.yml · rollback.yml — solo invocan al framework
 ```

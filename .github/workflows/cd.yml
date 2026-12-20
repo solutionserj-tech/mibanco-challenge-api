@@ -65,7 +65,21 @@ jobs:
       container-name: mibanco-api
       service-name: mibanco-api
       service-port: '80'
-      manifests-path: k8s
+
+      # Los manifiestos de Kubernetes los aporta el framework: este repositorio
+      # no mantiene YAML de k8s. El endurecimiento (runAsNonRoot, seccomp,
+      # drop ALL, readOnlyRootFilesystem, sondas) vive en la plantilla del
+      # framework y no es editable desde aqui, que es justamente el objetivo.
+      manifests-source: framework
+      app-name: mibanco-api
+      container-port: '3000'
+      replicas: '2'
+      component: api
+      part-of: mibanco-challenge
+      extra-env: |
+        SERVICE_NAME=mibanco-challenge-api
+        NODE_ENV=production
+
       health-path: /health
       root-path: /
       expected-root-body: 'Hola Mibanco Challenge'
