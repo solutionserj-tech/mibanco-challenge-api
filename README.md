@@ -152,7 +152,7 @@ commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─�
 | 5 | Dockerfile reproducible, multistage, no root | [`Dockerfile`](Dockerfile) — 4 etapas, `USER node` (uid 1000) | Job `build`: el smoke de imagen falla si `Config.User` es root |
 | 6 | CI en PR: lint, build, pruebas, SAST, SCA, secretos | [`ci.yml`](.github/workflows/ci.yml) | 5 checks del PR |
 | 7 | Gates que bloquean secretos y hallazgos críticos/altos | `reusable-security-gates.yml` + `policies/security-policy.yml` | Artefacto `security-gate-report` |
-| 8 | Demostración de bloqueo intencional | [`scripts/demo-security-gate.sh`](scripts/demo-security-gate.sh) | PR de demostración: gate en rojo y luego en verde |
+| 8 | Demostración de bloqueo intencional | [`scripts/demo-security-gate.sh`](scripts/demo-security-gate.sh) | [PR #1](https://github.com/solutionserj-tech/mibanco-challenge-api/pull/1) y [`docs/demostracion-bloqueo.md`](docs/demostracion-bloqueo.md): [rojo](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50688216168) → [sigue rojo tras borrar el fichero](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50690795036) → [verde al reescribir el historial](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50691166585) |
 | 9 | `main` publica imagen inmutable escaneada | `reusable-docker-build.yml` + `reusable-acr-publish.yml` | `az acr repository show-tags`; artefacto `publish-metadata` |
 | 10 | Autenticación sin credenciales de larga duración | OIDC con `azure/login` | Ausencia de `AZURE_CLIENT_SECRET` en el repositorio |
 | 11 | Aprobación previa al despliegue | `environment:` dentro de `reusable-aks-deploy.yml` | Run detenido en *Waiting for review* |

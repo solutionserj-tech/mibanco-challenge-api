@@ -8,6 +8,14 @@ El secreto es una cadena con forma de clave de AWS generada al azar por
 [`scripts/demo-security-gate.sh`](../scripts/demo-security-gate.sh). No es una credencial
 real y nunca lo fue.
 
+## Runs
+
+| Paso | Run | Resultado |
+| --- | --- | --- |
+| 1 y 2 | [50688216168](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50688216168) (intentos 1 y 2) | rojo |
+| 3 | [50690795036](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50690795036) | rojo |
+| 4 | [50691166585](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50691166585) | verde |
+
 ## Qué pasó, en orden
 
 | # | Estado de la rama | Gate | Qué demuestra |
