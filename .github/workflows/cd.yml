@@ -53,6 +53,16 @@ jobs:
       fail-on-image-findings: true
       exceptions-path: .security/exceptions.yml
 
+      # Arranca la imagen recien construida y comprueba que responde, que no
+      # corre como root y que la raiz devuelve el texto exigido. Sustituye al
+      # antiguo scripts/smoke.mjs, que solo se ejecutaba a mano en local.
+      # Las rutas y el texto esperado se reutilizan de los inputs de mas abajo.
+      smoke-image: true
+      smoke-container-port: '3000'
+      smoke-env: |
+        SERVICE_NAME=mibanco-challenge-api
+        NODE_ENV=production
+
       # --- ACR ---
       acr-name: ${{ vars.ACR_NAME }}
 

@@ -100,8 +100,13 @@ docker build \
   -t mibanco-api:local .
 
 docker run --rm -p 3080:3000 mibanco-api:local
-npm run smoke -- http://127.0.0.1:3080
+curl -s http://127.0.0.1:3080/health; echo
+curl -s http://127.0.0.1:3080/; echo
 ```
+
+Estas dos comprobaciones las hace ya el pipeline sobre la imagen recién construida
+(`smoke-image: true` en [`cd.yml`](.github/workflows/cd.yml)), incluido que el contenedor
+no corra como root. Por eso este repositorio ya no lleva un script de smoke propio.
 
 ### Reproducir el gate de seguridad en local
 
@@ -143,8 +148,8 @@ commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─�
 | 1 | Microservicio con `GET /health` 200 | [`src/routes/health.ts`](src/routes/health.ts) | Pruebas + smoke test del run de `cd.yml` |
 | 2 | `GET /` con "Hola Mibanco Challenge" | [`src/routes/root.ts`](src/routes/root.ts) | Prueba de integración + smoke test |
 | 3 | Prueba unitaria | [`test/unit/`](test/unit) — 12 pruebas | Job `ci` del PR |
-| 4 | Prueba de integración / smoke | [`test/integration/`](test/integration) + [`scripts/smoke.mjs`](scripts/smoke.mjs) | Job `ci` y paso *Smoke test* del deploy |
-| 5 | Dockerfile reproducible, multistage, no root | [`Dockerfile`](Dockerfile) — 4 etapas, `USER node` (uid 1000) | Job `build`; `docker exec … id` → `uid=1000` |
+| 4 | Prueba de integración / smoke | [`test/integration/`](test/integration) | Job `ci`; *Smoke test de la imagen* en `build`; *Smoke test* del deploy |
+| 5 | Dockerfile reproducible, multistage, no root | [`Dockerfile`](Dockerfile) — 4 etapas, `USER node` (uid 1000) | Job `build`: el smoke de imagen falla si `Config.User` es root |
 | 6 | CI en PR: lint, build, pruebas, SAST, SCA, secretos | [`ci.yml`](.github/workflows/ci.yml) | 5 checks del PR |
 | 7 | Gates que bloquean secretos y hallazgos críticos/altos | `reusable-security-gates.yml` + `policies/security-policy.yml` | Artefacto `security-gate-report` |
 | 8 | Demostración de bloqueo intencional | [`scripts/demo-security-gate.sh`](scripts/demo-security-gate.sh) | PR de demostración: gate en rojo y luego en verde |
@@ -197,7 +202,7 @@ commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─�
 src/                  config, logger, rutas, bootstrap
 test/unit/            pruebas unitarias puras
 test/integration/     pruebas sobre el servidor HTTP real
-scripts/              smoke.mjs · demo-security-gate.sh (no intervienen en el despliegue)
+scripts/              demo-security-gate.sh (demostración del gate; no interviene en el despliegue)
 .security/            exceptions.yml (vacío)
 .github/workflows/    ci.yml · cd.yml · rollback.yml — solo invocan al framework
 ```
