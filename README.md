@@ -78,7 +78,19 @@ credenciales, y aun así se guardan como secretos para no exponer la topología 
 
 ### Protección de `main`
 
-Checks requeridos: `ci`, `sast`, `sca`, `secrets`, `gates`. Configuración completa en
+Checks requeridos, con el nombre exacto que GitHub publica (un job que invoca un workflow
+reusable se reporta como `<job llamante> / <job llamado>`, no como el id del job):
+
+```
+CI / CI
+SAST / SAST (CodeQL)
+SCA / SCA (Trivy)
+Secret scanning / Secret scanning (Gitleaks)
+Security gates / Security gates
+```
+
+Un contexto mal escrito no da error al aplicarlo y deja el PR esperando un check que nunca
+llega. Configuración completa, con el payload listo para `gh api`, en
 [`devops-azure-framework/docs/branching.md`](https://github.com/solutionserj-tech/devops-azure-framework/blob/main/docs/branching.md#3-protección-de-main).
 
 ## 3. Desarrollo local
