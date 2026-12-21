@@ -2,7 +2,7 @@
 
 Microservicio del reto técnico Mibanco. Es el repositorio **consumidor**: contiene la aplicación, sus
 pruebas, el Dockerfile, los manifiestos de Kubernetes y tres workflows que **solo invocan** a los
-reusable workflows de [`devops-azure-framework`](../devops-azure-framework).
+reusable workflows de [`devops-azure-framework`](https://github.com/solutionserj-tech/devops-azure-framework).
 
 | Endpoint | Respuesta |
 | --- | --- |
@@ -49,8 +49,11 @@ federan con Azure (`publish`, `deploy`, `rollback`).
 3. Un GitHub Environment con *required reviewers*.
 4. El repositorio del framework accesible desde la organización.
 
-**Procedimiento completo, con los comandos `az` y `gh` listos para copiar:**
-[`devops-azure-framework/docs/azure-setup.md`](../devops-azure-framework/docs/azure-setup.md).
+**Vía automatizada:** [`terraform/`](https://github.com/solutionserj-tech/devops-azure-framework/tree/main/terraform) crea el ACR, el AKS y la identidad
+federada, e imprime los comandos de `gh` que dejan este repositorio configurado.
+
+**Vía manual, con los comandos `az` y `gh` listos para copiar:**
+[`devops-azure-framework/docs/azure-setup.md`](https://github.com/solutionserj-tech/devops-azure-framework/blob/main/docs/azure-setup.md).
 
 ### Variables del repositorio (`Settings → Secrets and variables → Actions → Variables`)
 
@@ -76,7 +79,7 @@ credenciales, y aun así se guardan como secretos para no exponer la topología 
 ### Protección de `main`
 
 Checks requeridos: `ci`, `sast`, `sca`, `secrets`, `gates`. Configuración completa en
-[`devops-azure-framework/docs/branching.md`](../devops-azure-framework/docs/branching.md#3-protección-de-main).
+[`devops-azure-framework/docs/branching.md`](https://github.com/solutionserj-tech/devops-azure-framework/blob/main/docs/branching.md#3-protección-de-main).
 
 ## 3. Desarrollo local
 
@@ -152,7 +155,7 @@ commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─�
 | 5 | Dockerfile reproducible, multistage, no root | [`Dockerfile`](Dockerfile) — 4 etapas, `USER node` (uid 1000) | Job `build`: el smoke de imagen falla si `Config.User` es root |
 | 6 | CI en PR: lint, build, pruebas, SAST, SCA, secretos | [`ci.yml`](.github/workflows/ci.yml) | 5 checks del PR |
 | 7 | Gates que bloquean secretos y hallazgos críticos/altos | `reusable-security-gates.yml` + `policies/security-policy.yml` | Artefacto `security-gate-report` |
-| 8 | Demostración de bloqueo intencional | [`scripts/demo-security-gate.sh`](scripts/demo-security-gate.sh) | PR de demostración: gate en rojo y luego en verde |
+| 8 | Demostración de bloqueo intencional | [`scripts/demo-security-gate.sh`](scripts/demo-security-gate.sh) | [PR #1](https://github.com/solutionserj-tech/mibanco-challenge-api/pull/1) y [`docs/demostracion-bloqueo.md`](docs/demostracion-bloqueo.md): [rojo](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50688216168) → [sigue rojo tras borrar el fichero](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50690795036) → [verde al reescribir el historial](https://github.com/solutionserj-tech/mibanco-challenge-api/actions/runs/50691166585) |
 | 9 | `main` publica imagen inmutable escaneada | `reusable-docker-build.yml` + `reusable-acr-publish.yml` | `az acr repository show-tags`; artefacto `publish-metadata` |
 | 10 | Autenticación sin credenciales de larga duración | OIDC con `azure/login` | Ausencia de `AZURE_CLIENT_SECRET` en el repositorio |
 | 11 | Aprobación previa al despliegue | `environment:` dentro de `reusable-aks-deploy.yml` | Run detenido en *Waiting for review* |
@@ -210,4 +213,4 @@ scripts/              demo-security-gate.sh (demostración del gate; no intervie
 ## 10. Solución de problemas
 
 Errores frecuentes del pipeline (OIDC, ACR, AKS, aprobación, acceso al framework) con síntoma, causa
-y solución: [`devops-azure-framework/docs/azure-setup.md`](../devops-azure-framework/docs/azure-setup.md#8-errores-frecuentes).
+y solución: [`devops-azure-framework/docs/azure-setup.md`](https://github.com/solutionserj-tech/devops-azure-framework/blob/main/docs/azure-setup.md#8-errores-frecuentes).
