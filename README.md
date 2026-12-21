@@ -2,7 +2,7 @@
 
 Microservicio del reto técnico Mibanco. Es el repositorio **consumidor**: contiene la aplicación, sus
 pruebas, el Dockerfile, los manifiestos de Kubernetes y tres workflows que **solo invocan** a los
-reusable workflows de [`devops-azure-framework`](../devops-azure-framework).
+reusable workflows de [`devops-azure-framework`](https://github.com/solutionserj-tech/devops-azure-framework).
 
 | Endpoint | Respuesta |
 | --- | --- |
@@ -49,8 +49,11 @@ federan con Azure (`publish`, `deploy`, `rollback`).
 3. Un GitHub Environment con *required reviewers*.
 4. El repositorio del framework accesible desde la organización.
 
-**Procedimiento completo, con los comandos `az` y `gh` listos para copiar:**
-[`devops-azure-framework/docs/azure-setup.md`](../devops-azure-framework/docs/azure-setup.md).
+**Vía automatizada:** [`terraform/`](https://github.com/solutionserj-tech/devops-azure-framework/tree/main/terraform) crea el ACR, el AKS y la identidad
+federada, e imprime los comandos de `gh` que dejan este repositorio configurado.
+
+**Vía manual, con los comandos `az` y `gh` listos para copiar:**
+[`devops-azure-framework/docs/azure-setup.md`](https://github.com/solutionserj-tech/devops-azure-framework/blob/main/docs/azure-setup.md).
 
 ### Variables del repositorio (`Settings → Secrets and variables → Actions → Variables`)
 
@@ -76,7 +79,7 @@ credenciales, y aun así se guardan como secretos para no exponer la topología 
 ### Protección de `main`
 
 Checks requeridos: `ci`, `sast`, `sca`, `secrets`, `gates`. Configuración completa en
-[`devops-azure-framework/docs/branching.md`](../devops-azure-framework/docs/branching.md#3-protección-de-main).
+[`devops-azure-framework/docs/branching.md`](https://github.com/solutionserj-tech/devops-azure-framework/blob/main/docs/branching.md#3-protección-de-main).
 
 ## 3. Desarrollo local
 
@@ -210,4 +213,4 @@ scripts/              demo-security-gate.sh (demostración del gate; no intervie
 ## 10. Solución de problemas
 
 Errores frecuentes del pipeline (OIDC, ACR, AKS, aprobación, acceso al framework) con síntoma, causa
-y solución: [`devops-azure-framework/docs/azure-setup.md`](../devops-azure-framework/docs/azure-setup.md#8-errores-frecuentes).
+y solución: [`devops-azure-framework/docs/azure-setup.md`](https://github.com/solutionserj-tech/devops-azure-framework/blob/main/docs/azure-setup.md#8-errores-frecuentes).
