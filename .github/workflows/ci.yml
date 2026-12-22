@@ -21,7 +21,7 @@ permissions:
 jobs:
   ci:
     name: CI
-    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-ci.yml@v1
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-ci.yml@b5b05a5461f8733028acc51a1a05d4140c64b208
     permissions:
       contents: read
     with:
@@ -41,7 +41,7 @@ jobs:
 
   sast:
     name: SAST
-    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-sast.yml@v1
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-sast.yml@b5b05a5461f8733028acc51a1a05d4140c64b208
     permissions:
       contents: read
       security-events: write
@@ -55,7 +55,7 @@ jobs:
 
   sca:
     name: SCA
-    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-sca.yml@v1
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-sca.yml@b5b05a5461f8733028acc51a1a05d4140c64b208
     permissions:
       contents: read
       security-events: write
@@ -68,7 +68,7 @@ jobs:
 
   secrets:
     name: Secret scanning
-    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-secrets.yml@v1
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-secrets.yml@b5b05a5461f8733028acc51a1a05d4140c64b208
     permissions:
       contents: read
     with:
@@ -81,7 +81,7 @@ jobs:
     # un control caido debe reportarse como control no superado, no desaparecer.
     if: always()
     needs: [ci, sast, sca, secrets]
-    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-security-gates.yml@v1
+    uses: solutionserj-tech/devops-azure-framework/.github/workflows/reusable-security-gates.yml@b5b05a5461f8733028acc51a1a05d4140c64b208
     permissions:
       contents: read
       actions: read
