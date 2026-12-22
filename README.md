@@ -42,7 +42,7 @@ federan con Azure (`publish`, `deploy`, `rollback`).
 
 ### De qué versión del framework depende
 
-Los nueve workflows reusables se invocan con `@v1`. **`v1` no es una versión, es un puntero**: un tag
+Los siete workflows reusables que este repositorio invoca lo hacen con `@v1`. **`v1` no es una versión, es un puntero**: un tag
 móvil que el framework reapunta al último `v1.x.y` estable. GitHub Actions lo resuelve en el momento
 en que arranca el workflow, así que este repositorio recibe las correcciones del framework sin tocar
 su `ci.yml` — y también recibe cualquier cambio que el framework publique, sin pedir permiso.
