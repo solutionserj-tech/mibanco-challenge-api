@@ -40,6 +40,23 @@ manual ───────► .github/workflows/rollback.yml ──► reusabl
 Todos los jobs arrancan en `contents: read`. `id-token: write` se concede **solo** a los jobs que
 federan con Azure (`publish`, `deploy`, `rollback`).
 
+### De qué versión del framework depende
+
+Los siete workflows reusables que este repositorio invoca lo hacen con `@v1`. **`v1` no es una versión, es un puntero**: un tag
+móvil que el framework reapunta al último `v1.x.y` estable. GitHub Actions lo resuelve en el momento
+en que arranca el workflow, así que este repositorio recibe las correcciones del framework sin tocar
+su `ci.yml` — y también recibe cualquier cambio que el framework publique, sin pedir permiso.
+
+Ese es el trato: a cambio de no mantener nada, se delega en el framework cuándo cambia el pipeline.
+Para control estricto de cadena de suministro se sustituye `@v1` por un tag exacto (`@v1.5.0`) o por
+un SHA de commit. Es también la salida de emergencia: si una versión nueva rompe algo, se fija el
+`v1.x.y` anterior mientras se arregla.
+
+> Si ves un SHA en lugar de `@v1` en `ci.yml`, es un error: significa que una rama de validación se
+> mergeó sin querer, y este repositorio dejó de recibir nada del framework. Ya pasó una vez
+> ([PR #3](https://github.com/solutionserj-tech/mibanco-challenge-api/pull/3), revertido en el
+> [PR #5](https://github.com/solutionserj-tech/mibanco-challenge-api/pull/5)).
+
 ## 2. Prerrequisitos
 
 1. Un AKS y un ACR existentes y accesibles (el reto no exige aprovisionarlos).
