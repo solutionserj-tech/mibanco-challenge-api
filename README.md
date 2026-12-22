@@ -82,6 +82,14 @@ federada, e imprime los comandos de `gh` que dejan este repositorio configurado.
 | `AKS_NAMESPACE` | namespace destino | `cd.yml`, `rollback.yml` |
 | `DEPLOY_ENVIRONMENT` | nombre del Environment protegido | `cd.yml`, `rollback.yml` |
 
+> **`DEPLOY_ENVIRONMENT` no es un nombre libre.** El mismo valor tiene que aparecer **idéntico en
+> tres sitios**: esta variable, el nombre del Environment en `Settings → Environments`, y el que se
+> usó al crear la credencial federada, que va dentro de su `subject`
+> (`repo:ORG/REPO:environment:<nombre>`). Si los tres no coinciden, el despliegue falla al pedir el
+> token con `AADSTS700213: No matching federated identity record found`, un error que dice que no
+> encuentra credencial pero **no dice qué nombre esperaba**. Para contrastar sin adivinar,
+> `terraform output -raw federated_subjects` en el framework imprime los dos subjects exactos.
+
 ### Secretos del repositorio
 
 | Secreto | Contenido |
