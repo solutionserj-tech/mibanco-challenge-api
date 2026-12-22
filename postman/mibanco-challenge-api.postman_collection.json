@@ -1,0 +1,167 @@
+{
+  "info": {
+    "name": "mibanco-challenge-api",
+    "description": "Valida la API desplegada en AKS contra los dos requisitos obligatorios del reto: GET /health devuelve 200 y GET / devuelve exactamente 'Hola Mibanco Challenge'.\n\nEl Service del cluster es ClusterIP: no tiene IP publica a proposito. Para alcanzarlo, abre un tunel antes de ejecutar la coleccion:\n\n  kubectl -n mibanco-devsecops port-forward svc/mibanco-api 18080:80\n\ny deja baseUrl en http://127.0.0.1:18080.\n\nVariable opcional commitEsperado: si la rellenas con un SHA, la tercera peticion comprueba que lo desplegado es ese commit y no otro.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+              "pm.test('Es JSON', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "const b = pm.response.json();",
+              "pm.test(\"status es 'ok'\", () => pm.expect(b.status).to.eql('ok'));",
+              "pm.test('Identifica el servicio', () => pm.expect(b.service).to.eql(pm.variables.get('serviceName')));",
+              "pm.test('Trae version, commit y timestamp', () => {",
+              "  pm.expect(b.version, 'version').to.be.a('string').and.not.empty;",
+              "  pm.expect(b.commit, 'commit').to.be.a('string').and.not.empty;",
+              "  pm.expect(b.timestamp, 'timestamp').to.be.a('string').and.not.empty;",
+              "});",
+              "pm.test('uptimeSeconds es un numero no negativo', () => {",
+              "  pm.expect(b.uptimeSeconds).to.be.a('number').and.to.be.at.least(0);",
+              "});",
+              "// Se guarda para que la peticion de trazabilidad pueda contrastarlo.",
+              "pm.collectionVariables.set('commitDesplegado', b.commit);",
+              "pm.test('Responde en menos de 2 s', () => pm.expect(pm.response.responseTime).to.be.below(2000));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "*/*"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Sonda de salud. Es la misma ruta que usan el livenessProbe y el readinessProbe del Deployment."
+      },
+      "response": []
+    },
+    {
+      "name": "Saludo (requisito del reto)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+              "pm.test('Es texto plano', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/plain'));",
+              "// El reto exige este texto exacto. Se compara con trim() para no fallar por un",
+              "// salto de linea final, pero el contenido se exige caracter a caracter.",
+              "pm.test('Devuelve exactamente el saludo exigido', () => {",
+              "  pm.expect(pm.response.text().trim()).to.eql(pm.variables.get('saludoEsperado'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "*/*"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": []
+        },
+        "description": "El requisito obligatorio: texto exacto, en text/plain."
+      },
+      "response": []
+    },
+    {
+      "name": "Trazabilidad del commit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Esta prueba solo corre si se ha fijado `commitEsperado`. Sirve para",
+              "// comprobar que lo desplegado es el commit que uno cree, no otro.",
+              "const esperado = (pm.variables.get('commitEsperado') || '').trim();",
+              "const desplegado = (pm.variables.get('commitDesplegado') || '').trim();",
+              "if (!esperado) {",
+              "  pm.test.skip('Trazabilidad: define commitEsperado para activarla', () => {});",
+              "} else {",
+              "  pm.test('El commit desplegado es el esperado', () => {",
+              "    pm.expect(desplegado).to.eql(esperado);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "*/*"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Reutiliza /health para contrastar el commit desplegado con el que esperas. Se omite si no fijas commitEsperado."
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:18080",
+      "description": "Destino. Con port-forward, 127.0.0.1 y el puerto local que hayas abierto."
+    },
+    {
+      "key": "serviceName",
+      "value": "mibanco-challenge-api",
+      "description": "Valor que /health debe devolver en el campo service."
+    },
+    {
+      "key": "saludoEsperado",
+      "value": "Hola Mibanco Challenge",
+      "description": "Texto exacto que exige el reto en GET /."
+    },
+    {
+      "key": "commitEsperado",
+      "value": "",
+      "description": "Opcional. SHA que esperas ver desplegado; vacio desactiva esa comprobacion."
+    },
+    {
+      "key": "commitDesplegado",
+      "value": "",
+      "description": "Lo rellena la peticion Health en tiempo de ejecucion."
+    }
+  ]
+}

@@ -168,6 +168,38 @@ docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 \
 | Ver qué está desplegado | `kubectl get deployment/mibanco-api -n <ns> -o jsonpath='{.spec.template.spec.containers[0].image}'` |
 | Ver quién desplegó y desde qué run | `kubectl describe deployment/mibanco-api -n <ns>` → anotaciones `mibanco.challenge/*` |
 
+### Validar el despliegue con Postman
+
+El pipeline ya corre su propio smoke tras el rollout; esta colección es para comprobarlo a mano,
+desde fuera, sin depender de los logs del run.
+
+El `Service` del clúster es **`ClusterIP` a propósito**: la API no está expuesta a internet. Para
+alcanzarla hay que abrir un túnel primero, y dejarlo abierto mientras se ejecuta la colección:
+
+```bash
+kubectl -n <ns> port-forward svc/mibanco-api 18080:80
+```
+
+Después, [`postman/mibanco-challenge-api.postman_collection.json`](postman/mibanco-challenge-api.postman_collection.json)
+se importa en Postman tal cual —`baseUrl` ya apunta a `http://127.0.0.1:18080`— o se ejecuta sin
+interfaz:
+
+```bash
+npx newman@6 run postman/mibanco-challenge-api.postman_collection.json
+```
+
+Comprueba los dos requisitos obligatorios del reto —`GET /health` devuelve 200 y `GET /` devuelve
+exactamente `Hola Mibanco Challenge`, en `text/plain`— más la forma del payload de salud. Son 11
+aserciones.
+
+La tercera petición es opcional y sirve para responder «¿lo que está corriendo es lo que creo?».
+Se activa dando un SHA; sin él se omite en vez de dar un falso verde:
+
+```bash
+npx newman@6 run postman/mibanco-challenge-api.postman_collection.json \
+  --env-var commitEsperado=$(git rev-parse main)
+```
+
 ## 5. Trazabilidad
 
 Cadena completa, verificable en los dos sentidos:
