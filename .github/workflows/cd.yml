@@ -48,7 +48,10 @@ jobs:
       dockerfile: Dockerfile
       image-name: mibanco-api
       # image-tag vacio => el framework usa el commit SHA del run.
-      app-version: '1.0.0'
+      # Se hornea en la imagen y es lo que /health informa en `version`. Tiene
+      # que ir a la par de la de package.json: son dos sitios porque `uses:`
+      # no puede leer un fichero, no porque puedan divergir.
+      app-version: '1.0.1'
       scan-severity: 'CRITICAL,HIGH,MEDIUM'
       fail-on-image-findings: true
       exceptions-path: .security/exceptions.yml

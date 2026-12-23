@@ -125,7 +125,7 @@ npm ci
 npm run lint              # ESLint (flat config)
 npm run typecheck         # tsc --noEmit
 npm run build             # dist/
-npm run test:unit         # 12 pruebas unitarias
+npm run test:unit         # 13 pruebas unitarias
 npm run test:integration  # 4 pruebas sobre el servidor HTTP real en puerto efímero
 npm run test:coverage     # suite completa + coverage/coverage-summary.json
 npm run dev               # tsx watch
@@ -135,7 +135,7 @@ npm run dev               # tsx watch
 
 ```bash
 docker build \
-  --build-arg APP_VERSION=1.0.0 \
+  --build-arg APP_VERSION=1.0.1 \
   --build-arg COMMIT_SHA="$(git rev-parse HEAD)" \
   -t mibanco-api:local .
 

@@ -13,6 +13,14 @@ export interface AppConfig {
 
 const DEFAULT_PORT = 3000;
 
+/**
+ * Version que se informa cuando APP_VERSION no llega. Es el mismo `0.0.0` que
+ * el `ARG APP_VERSION` del Dockerfile: un numero que nadie publica. Sirve para
+ * que una imagen mal construida se delate en `/health` en lugar de informar de
+ * una version plausible, que es lo que hacia antes al devolver `1.0.0`.
+ */
+const UNKNOWN_VERSION = '0.0.0';
+
 function readPort(value: string | undefined): number {
   if (value === undefined || value.trim() === '') {
     return DEFAULT_PORT;
@@ -27,7 +35,7 @@ function readPort(value: string | undefined): number {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     serviceName: env.SERVICE_NAME ?? 'mibanco-challenge-api',
-    version: env.APP_VERSION ?? '1.0.0',
+    version: env.APP_VERSION ?? UNKNOWN_VERSION,
     commitSha: env.COMMIT_SHA ?? 'unknown',
     port: readPort(env.PORT),
     greeting: 'Hola Mibanco Challenge',

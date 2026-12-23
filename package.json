@@ -1,6 +1,6 @@
 {
   "name": "mibanco-challenge-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Microservicio del reto tecnico Mibanco: GET /health y GET /",
   "type": "module",
