@@ -145,7 +145,7 @@ curl -s http://127.0.0.1:3080/; echo
 ```
 
 Estas dos comprobaciones las hace ya el pipeline sobre la imagen recién construida
-(`smoke-image: true` en [`cd.yml`](.github/workflows/cd.yml)), incluido que el contenedor
+(`checks.smoke.enabled` en [`framework.yml`](.github/framework.yml)), incluido que el contenedor
 no corra como root. Por eso este repositorio ya no lleva un script de smoke propio.
 
 ### Reproducir el gate de seguridad en local
@@ -228,7 +228,7 @@ commit SHA ─► run de Actions ─► tag de imagen (= SHA) ─► digest ─�
 | 9 | `main` publica imagen inmutable escaneada | `reusable-docker-build.yml` + `reusable-acr-publish.yml` | `az acr repository show-tags`; artefacto `publish-metadata` |
 | 10 | Autenticación sin credenciales de larga duración | OIDC con `azure/login` | Ausencia de `AZURE_CLIENT_SECRET` en el repositorio |
 | 11 | Aprobación previa al despliegue | `environment:` dentro de `reusable-aks-deploy.yml` | Run detenido en *Waiting for review* |
-| 12 | Deployment y Service con probes y recursos | Plantillas del framework (`actions/k8s-manifests`), parametrizadas desde [`cd.yml`](.github/workflows/cd.yml) | `kubectl describe`; manifiestos renderizados en el log del job |
+| 12 | Deployment y Service con probes y recursos | Plantillas del framework (`actions/k8s-manifests`), parametrizadas desde [`framework.yml`](.github/framework.yml) | `kubectl describe`; manifiestos renderizados en el log del job |
 | 13 | Smoke tests automáticos de `/health` y `/` | Composite action `smoke-test` | Tabla *Smoke test* del job summary |
 | 14 | Trazabilidad commit → run → digest → aprobación → despliegue | Anotaciones + job summary | Sección 5 |
 | 15 | Rollback documentado y verificable | [`rollback.yml`](.github/workflows/rollback.yml) + `reusable-aks-rollback.yml` | Run de rollback con revisión origen/destino y motivo |
@@ -277,7 +277,23 @@ test/integration/     pruebas sobre el servidor HTTP real
 scripts/              demo-security-gate.sh (demostración del gate; no interviene en el despliegue)
 .security/            exceptions.yml (vacío)
 .github/workflows/    ci.yml · cd.yml · rollback.yml — solo invocan al framework
+.github/framework.yml perfil declarativo: la forma de la aplicación
 ```
+
+### El perfil declarativo
+
+La **forma** de la aplicación —cómo se construye, qué expone, qué recursos pide, qué
+comprobaciones pasa— vive en [`.github/framework.yml`](.github/framework.yml), no en el `with:`
+de `cd.yml`. El framework lo lee, lo valida entero y falla antes de construir nada si algo no
+cuadra: un `replicas: 0`, una ruta de salud sin barra inicial o una errata en un nombre de clave.
+
+Antes eran 36 inputs sueltos en `cd.yml`, donde `workflow_call` solo podía comprobar tipo y
+obligatoriedad. Ahora son 8, y los ocho que quedan son coordenadas de despliegue —registro,
+clúster, grupo de recursos, namespace, environment— que cambian por entorno y no por aplicación,
+y que salen de variables del repositorio.
+
+La referencia de las 48 claves está en el framework:
+`.github/actions/resolve-profile/README.md`.
 
 ## 10. Solución de problemas
 
