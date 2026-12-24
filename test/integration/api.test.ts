@@ -44,6 +44,24 @@ describe('API HTTP', () => {
     expect(response.headers.get('x-powered-by')).toBeNull();
   });
 
+  it('pone las tres cabeceras de seguridad que el gate de DAST exige', async () => {
+    const response = await fetch(`${baseUrl}/health`);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('pone esas cabeceras también en una respuesta de error', async () => {
+    // ZAP recorre la aplicación y evalúa lo que encuentra, incluidos los 404 de
+    // /robots.txt y /sitemap.xml. Si las cabeceras solo cubrieran las rutas
+    // felices, el escaneo seguiría bloqueando el release.
+    const response = await fetch(`${baseUrl}/no-existe`);
+    expect(response.status).toBe(404);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('devuelve 404 JSON en una ruta inexistente', async () => {
     const response = await fetch(`${baseUrl}/no-existe`);
     expect(response.status).toBe(404);
