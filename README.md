@@ -6,9 +6,21 @@ reusable workflows de [`devops-azure-framework`](https://github.com/solutionserj
 
 | Endpoint | Respuesta |
 | --- | --- |
-| `GET /health` | `200` + `{"status":"ok","service":…,"version":…,"commit":…,"uptimeSeconds":…,"timestamp":…}` |
-| `GET /` | `200` + `text/plain` con `Hola Mibanco Challenge` |
+| `GET /node/health` | `200` + `{"status":"ok","service":…,"version":…,"commit":…,"uptimeSeconds":…,"timestamp":…}` |
+| `GET /node/` | `200` + `text/plain` con `Hola Mibanco Challenge` |
 | cualquier otra | `404` + `{"error":"not_found","path":…}` |
+
+> **Por qué `/node` y no `/`.** La aplicación monta sus rutas bajo el prefijo que le llega en
+> `BASE_PATH`, y el despliegue le pasa `/node`. Sin esa variable sirve en la raíz, que es lo que hace
+> en local y en cualquier entorno que no se publique hacia fuera.
+>
+> El prefijo existe porque las dos aplicaciones del reto se publican por un túnel cuyo plan gratuito
+> da **un solo dominio estático**: se reparten por ruta, no por host. Y **nadie reescribe esa ruta**
+> por el camino —ni el `Ingress` que renderiza el framework ni el operador que lo traduce—, así que
+> lo que el cliente pide es lo que llega aquí. Si la aplicación sirviera en `/health` mientras el
+> público pide `/node/health`, la sonda de Kubernetes acertaría, el rollout terminaría en verde y el
+> 404 solo aparecería pidiendo la URL pública a mano. Por eso el framework rechaza el perfil si las
+> rutas no cuelgan del prefijo (D-059).
 
 Stack: Node 22 · TypeScript 5.7 (ESM, `strict`) · Express · Vitest · Docker multistage sin root.
 
@@ -81,6 +93,8 @@ federada, e imprime los comandos de `gh` que dejan este repositorio configurado.
 | `AKS_RESOURCE_GROUP` | resource group del clúster | `cd.yml`, `rollback.yml` |
 | `AKS_NAMESPACE` | namespace destino | `cd.yml`, `rollback.yml` |
 | `DEPLOY_ENVIRONMENT` | nombre del Environment protegido | `cd.yml`, `rollback.yml` |
+| `PUBLIC_HOST` | host público por el que se publica; vacío no publica nada | `cd.yml` |
+| `INGRESS_CLASS` | `ingressClassName` del controlador que atiende ese host | `cd.yml` |
 
 > **`DEPLOY_ENVIRONMENT` no es un nombre libre.** El mismo valor tiene que aparecer **idéntico en
 > tres sitios**: esta variable, el nombre del Environment en `Settings → Environments`, y el que se
@@ -142,6 +156,14 @@ docker build \
 docker run --rm -p 3080:3000 mibanco-api:local
 curl -s http://127.0.0.1:3080/health; echo
 curl -s http://127.0.0.1:3080/; echo
+```
+
+Sin `BASE_PATH` la imagen sirve en la raíz. Para verla como en el despliegue, con su prefijo:
+
+```bash
+docker run --rm -e BASE_PATH=/node -p 3080:3000 mibanco-api:local
+curl -s http://127.0.0.1:3080/node/; echo
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3080/health   # 404: el prefijo es real
 ```
 
 Estas dos comprobaciones las hace ya el pipeline sobre la imagen recién construida

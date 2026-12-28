@@ -30,8 +30,13 @@ export function createApp(config: AppConfig = loadConfig()): Express {
 
   app.use(express.json({ limit: '16kb' }));
 
-  app.use(rootRouter(config));
-  app.use(healthRouter(config));
+  // Las rutas se montan BAJO el prefijo publico, no se reescriben al entrar: lo
+  // que el cliente pide es lo que llega aqui, porque ni el Ingress que renderiza
+  // el framework ni el operador que lo traduce en un tunel tocan la ruta. Con
+  // BASE_PATH vacio el punto de montaje es "/" y esto es exactamente lo de antes.
+  const mountPath = config.basePath === '' ? '/' : config.basePath;
+  app.use(mountPath, rootRouter(config));
+  app.use(mountPath, healthRouter(config));
 
   app.use((req: Request, res: Response) => {
     res.status(404).json({ error: 'not_found', path: req.path });
