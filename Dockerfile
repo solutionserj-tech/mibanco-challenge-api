@@ -73,8 +73,12 @@ EXPOSE 3000
 
 # Healthcheck del contenedor. En Kubernetes mandan las probes del Deployment,
 # pero esto hace la imagen util tambien con docker run / docker compose.
+# La ruta se compone con BASE_PATH, no con /health fijo: la aplicacion monta sus
+# rutas bajo ese prefijo, asi que con BASE_PATH=/node el healthcheck tiene que
+# pedir /node/health. Dejarlo fijo marcaba el contenedor como unhealthy en el
+# unico despliegue donde el prefijo se usa, que es justamente el publico.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+(process.env.BASE_PATH||'').replace(/\/+$/,'')+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 # Forma exec: node queda como PID 1 y recibe SIGTERM para el apagado ordenado.
 CMD ["node", "dist/server.js"]
