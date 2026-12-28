@@ -306,13 +306,25 @@ scripts/              demo-security-gate.sh (demostración del gate; no intervie
 
 La **forma** de la aplicación —cómo se construye, qué expone, qué recursos pide, qué
 comprobaciones pasa— vive en [`.github/framework.yml`](.github/framework.yml), no en el `with:`
-de `cd.yml`. El framework lo lee, lo valida entero y falla antes de construir nada si algo no
+de `cd.yml` ni en el de `ci.yml`. El framework lo lee, lo valida entero y falla antes de construir nada si algo no
 cuadra: un `replicas: 0`, una ruta de salud sin barra inicial o una errata en un nombre de clave.
 
 Antes eran 36 inputs sueltos en `cd.yml`, donde `workflow_call` solo podía comprobar tipo y
 obligatoriedad. Ahora son 8, y los ocho que quedan son coordenadas de despliegue —registro,
 clúster, grupo de recursos, namespace, environment— que cambian por entorno y no por aplicación,
 y que salen de variables del repositorio.
+
+El perfil lo leen **las dos rutas**: el despliegue, a través de `cd.yml`, y el pull request, a
+través de `ci.yml`. Antes el runtime, su versión, el comando de tipos, la ruta de cobertura y el
+umbral estaban escritos **dos veces en este repositorio** —en el perfil y en el `with:` de
+`ci.yml`—, con nada que los mantuviera en sintonía.
+
+> **Dónde están ahora `npm ci`, `npm run lint`, `npm run build` y las pruebas.** En ningún
+> fichero de este repositorio. Este perfil no los declara, así que salen de los **valores por
+> defecto de `reusable-ci.yml`**, que para Node son exactamente esos. Es lo mismo que ya ocurría
+> en la ruta de despliegue, y es deliberado: declararlos aquí sería copiar los defaults del
+> framework al consumidor, que es justo la duplicación que este cambio elimina. Para verlos,
+> `docs/workflows.md` del framework, sección `reusable-ci.yml`.
 
 La referencia de las 48 claves está en el framework:
 `.github/actions/resolve-profile/README.md`.
