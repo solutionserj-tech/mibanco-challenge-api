@@ -25,18 +25,18 @@ jobs:
     permissions:
       contents: read
     with:
-      runtime: node
-      runtime-version: '22'
-      working-directory: '.'
-      install-command: 'npm ci'
-      lint-command: 'npm run lint'
-      typecheck-command: 'npm run typecheck'
-      build-command: 'npm run build'
-      test-unit-command: 'npm run test:unit'
-      test-integration-command: 'npm run test:integration'
-      coverage-command: 'npm run test:coverage'
-      coverage-path: 'coverage/coverage-summary.json'
-      min-coverage: 80
+      # La FORMA de la aplicacion la da el perfil: el mismo fichero que ya lee
+      # el CD, de modo que el PR comprueba exactamente lo que el despliegue
+      # construye. Antes estos valores vivian aqui ADEMAS de en el perfil, con
+      # las cadenas copiadas y nada que las mantuviera en sintonia; cambiar un
+      # comando en un sitio y no en el otro dejaba el PR probando una cosa y el
+      # despliegue otra, sin que ningun control lo notase (D-051).
+      #
+      # Lo que el perfil no declara sale de los defaults de `reusable-ci.yml`,
+      # no de aqui. Para Node eso cubre install, lint, build y las pruebas.
+      profile: .github/framework.yml
+
+      # Invocacion, no forma: no describe la aplicacion.
       timeout-minutes: 15
 
   sast:
@@ -86,7 +86,8 @@ jobs:
       contents: read
       actions: read
     with:
-      exceptions-path: .security/exceptions.yml
+      # `checks.exceptions-path` del perfil. Estaba escrito aqui y alli.
+      profile: .github/framework.yml
       ci-status: ${{ needs.ci.result }}
       sast-status: ${{ needs.sast.result }}
       sca-status: ${{ needs.sca.result }}
